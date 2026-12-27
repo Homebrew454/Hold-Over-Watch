@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Holdover Watch</title>
+<meta name="description" content="Personal overtime and comp time tracker. Your data stays on your device.">
+<meta name="theme-color" content="#e0360e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Holdover">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top"><div class="in">
+  <h1>Holdover Watch</h1>
+  <p id="sub">Loading your saved entries…</p>
+</div></header>
+<main>
+  <div id="update" class="banner row" hidden><span>A new version of the app is ready.</span><button class="btn" id="updBtn">Update now</button></div>
+  <div id="install" class="banner row" hidden><span id="instTxt">Put Holdover Watch on this device. It opens full screen and works without a signal.</span><button class="btn" id="instBtn">Install app</button></div>
+  <div id="banner" class="banner" hidden></div>
+  <section class="dash" id="dash">
+    <div class="hero">
+      <span class="lbl" id="gLbl">Gross pay this year to date</span>
+      <b class="big" id="gYtd">–</b>
+      <div class="bar" aria-hidden="true"><i id="gBar"></i></div>
+      <span class="note" id="gGoal"></span>
+    </div>
+    <div class="hero alt">
+      <span class="lbl">Projected year end if the trend continues</span>
+      <b class="big" id="gProj">–</b>
+      <span class="note" id="gProjSub"></span>
+    </div>
+  </section>
+  <details class="how"><summary>Show the math</summary><div id="gMath" class="calcbox"></div></details>
+  <div class="stats" id="stats">
+    <div class="stat"><b id="sPaidAmt">–</b><span id="sPaidLbl">Paid OT this year</span></div>
+    <div class="stat"><b id="sPaidHrs">–</b><span>OT hours, this pay year</span></div>
+    <div class="stat comp"><b id="sBank">–</b><span>Comp bank, this pay year (hours)</span></div>
+  </div>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="tab-entries" aria-selected="true" data-tab="entries">Entries</button>
+    <button role="tab" id="tab-comp" aria-selected="false" data-tab="comp">Comp bank</button>
+    <button role="tab" id="tab-pay" aria-selected="false" data-tab="pay">Pay settings</button>
+    <button role="tab" id="tab-backup" aria-selected="false" data-tab="backup">Backup</button>
+  </nav>
+
+  <section id="p-entries">
+    <div class="row" style="margin-top:14px">
+      <label class="f" style="flex:0 0 140px"><span>Year</span><select id="yearSel"></select></label>
+    </div>
+    <div id="list"></div>
+  </section>
+
+  <section id="p-comp" hidden>
+    <h2>Comp time bank</h2>
+    <p class="note">Each comp entry banks hours worked × its multiplier (1.5 unless you changed it). Banked hours don't add to gross pay when earned. Whatever is left at the end of the pay year is paid out on the last check at your base rate, and the bank starts over. Log time off you take so the balance stays right. Pick the year on the Entries tab.</p>
+    <div class="calcbox" id="bankCalc"></div>
+    <div class="row" style="margin-top:14px"><button class="btn" id="useComp">Log comp time used</button></div>
+    <div id="compList"></div>
+  </section>
+
+  <section id="p-pay" hidden>
+    <h2>Base hourly wage</h2>
+    <p class="note">Each overtime entry uses the wage in effect on the date worked. Add a new row whenever your rate changes, either as the new hourly rate or as a % raise.</p>
+    <table><thead><tr><th>Effective from</th><th>Hourly rate</th><th>How set</th><th></th></tr></thead><tbody id="wageRows"></tbody></table>
+    <div class="row" style="margin-top:14px"><button class="btn pri" id="addWage">Add wage or raise</button></div>
+    <h2>Base pay and goal</h2>
+    <p class="note">Used for gross pay to date and the year-end projection. Gross pay = base pay + paid overtime + extra pay. Comp time is never included.</p>
+    <p class="calcbox" id="bRateInfo"></p>
+    <form id="fBase" class="grid2" novalidate>
+      <label class="f"><span>Regular hours per pay period</span><input type="number" id="bHours" inputmode="decimal" step="0.5" min="0"></label>
+      <label class="f"><span>Pay periods per year</span><input type="number" id="bPeriods" inputmode="numeric" step="1" min="1"></label>
+      <label class="f"><span>First day of any pay period <small>(from a pay stub)</small></span><input type="date" id="bStart"></label>
+      <label class="f"><span>Payday for that pay period</span><input type="date" id="bPayday"></label>
+      <label class="f"><span>An overtime cutoff date <small>(last day OT counts for a check)</small></span><input type="date" id="bOtCut"></label>
+      <label class="f"><span>Payday for that cutoff</span><input type="date" id="bOtPay"></label>
+      <label class="f"><span>OT paid how many checks later <small>(only used without a cutoff date)</small></span><input type="number" id="bLag" inputmode="numeric" step="1" min="0"></label>
+      <label class="f"><span>Extra pay hours per year <small>(holiday or incentive)</small></span><input type="number" id="bXHours" inputmode="decimal" step="0.5" min="0"></label>
+      <label class="f"><span>Extra pay hourly rate ($) <small>(leave blank to use your base rate)</small></span><input type="number" id="bXRate" inputmode="decimal" step="0.0001" min="0"></label>
+      <label class="row" style="font-weight:600;min-height:48px"><input type="checkbox" id="bXPaid" style="width:26px;height:26px"> Extra pay already received this year</label>
+      <label class="f"><span>Annual income goal ($) <small>(optional)</small></span><input type="number" id="bGoal" inputmode="decimal" step="100" min="0"></label>
+      <div class="row"><button type="submit" class="btn pri">Save</button><span class="note" id="bMsg" aria-live="polite"></span></div>
+    </form>
+    <h2>Comp time cap</h2>
+    <p class="note">If your employer limits how much comp time you can bank, turn this on. The cap counts banked hours (after the 1.5x), and the app warns you before a comp entry goes over it.</p>
+    <form id="fCap" class="row" novalidate>
+      <label class="row" style="font-weight:600;min-height:48px"><input type="checkbox" id="capOn" style="width:26px;height:26px"> Use a cap</label>
+      <label class="f" style="flex:0 0 160px"><span>Cap (hours)</span><input type="number" id="capHrs" inputmode="decimal" step="0.25" min="1" placeholder="e.g. 100"></label>
+      <button type="submit" class="btn pri" style="align-self:flex-end">Save cap</button>
+      <span class="note" id="capMsg" aria-live="polite" style="align-self:flex-end"></span>
+    </form>
+  </section>
+
+  <section id="p-backup" hidden>
+    <h2>Your data stays on this device</h2>
+    <p>Nothing you enter is sent anywhere. That also means your other devices won't see it, and if this device is lost or its browser data is cleared, your entries go with it. Save a backup now and then.</p>
+    <div class="row"><button class="btn pri" id="bkSave">Save a backup file</button><span class="note" id="bkLast"></span></div>
+    <p class="note">The file holds your wages, entries and notes, so keep it somewhere private.</p>
+    <h2>Load a backup file</h2>
+    <p class="note">Use this to restore, or to copy your data to another device. Entries are added to what is already here. If the same entry is in both places, the most recently edited one is kept. An entry you deleted here comes back if it is still in the file.</p>
+    <label class="btn">Choose a backup file<input type="file" id="bkFile"></label>
+    <div class="calcbox" id="bkConfirm" style="margin-top:12px" hidden><p id="bkWhat" style="margin-top:0"></p><div class="row"><button class="btn pri" id="bkYes">Add to this device</button><button class="btn" id="bkNo">Cancel</button></div></div>
+    <p id="bkMsg" aria-live="polite" style="font-weight:600"></p>
+    <h2>Spreadsheet copy</h2>
+    <p class="note">A CSV file of every entry with its pay worked out, for Excel or Google Sheets. It can't be loaded back into the app.</p>
+    <button class="btn" id="csvSave">Save as spreadsheet</button>
+    <div id="howInstall"><h2>Install the app</h2>
+    <p class="note"><b>Android:</b> Chrome menu (three dots), then Add to Home screen.<br><b>iPhone or iPad:</b> in Safari, tap Share, then Add to Home Screen. Do this before adding entries.<br><b>Computer:</b> in Chrome or Edge, click the install icon in the address bar.</p></div>
+  </section>
+</main>
+
+<button class="btn pri fab" id="fab">+ Add overtime</button>
+
+<dialog id="dEntry">
+  <form class="sheet" id="fEntry" novalidate>
+    <h2 id="eTitle">Add overtime</h2>
+    <label class="f"><span>Date worked</span><input type="date" id="eDate" required></label>
+    <div class="chips" id="dateChips"><button type="button" class="chip" data-d="0">Today</button><button type="button" class="chip" data-d="1">Yesterday</button></div>
+    <label class="f"><span>Hours</span><input type="number" id="eHours" inputmode="decimal" step="0.25" min="0.25" max="24" placeholder="e.g. 2.5"></label>
+    <div class="chips" id="hourChips"></div>
+    <div><div style="font-weight:600;margin-bottom:6px">Paid or comp time</div>
+      <div class="seg" role="group" aria-label="Paid or comp time"><button type="button" id="ePaid" aria-pressed="true">Paid</button><button type="button" class="c" id="eComp" aria-pressed="false">Comp time</button></div>
+    </div>
+    <div><div style="font-weight:600;margin-bottom:6px">Category <small class="note">(optional)</small></div><div class="chips" id="catChips"></div></div>
+    <label class="f"><span>Note <small>(optional)</small></span><input type="text" id="eNote" maxlength="200" placeholder="e.g. case number, who called you in"></label>
+    <details class="adv" id="eAdv"><summary>Advanced: different multiplier</summary>
+      <label class="f"><span>OT multiplier <small>(default 1.5)</small></span><input type="number" id="eMult" inputmode="decimal" step="0.05" min="1" max="5" value="1.5"></label>
+    </details>
+    <div class="calcbox" id="eCalc" aria-live="polite"></div>
+    <div class="err" id="eErr" aria-live="assertive"></div>
+    <div class="actions">
+      <button type="button" class="btn del" id="eDel" hidden>Delete</button>
+      <span class="sp"></span>
+      <button type="button" class="btn" id="eCancel">Cancel</button>
+      <button type="submit" class="btn pri" id="eSave">Save</button>
+    </div>
+    <div class="actions" id="eConfirm" hidden>
+      <span class="sp err">Delete this entry for good?</span>
+      <button type="button" class="btn" id="eNo">Keep it</button>
+      <button type="button" class="btn pri" id="eYes">Yes, delete</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dUsed">
+  <form class="sheet" id="fUsed" novalidate>
+    <h2 id="uTitle">Comp time used</h2>
+    <label class="f"><span>Date taken off</span><input type="date" id="uDate"></label>
+    <label class="f"><span>Hours used</span><input type="number" id="uHours" inputmode="decimal" step="0.25" min="0.25" max="200"></label>
+    <label class="f"><span>Note <small>(optional)</small></span><input type="text" id="uNote" maxlength="200"></label>
+    <div class="err" id="uErr" aria-live="assertive"></div>
+    <div class="actions">
+      <button type="button" class="btn del" id="uDel" hidden>Delete</button><span class="sp"></span>
+      <button type="button" class="btn" id="uCancel">Cancel</button><button type="submit" class="btn pri">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dWage">
+  <form class="sheet" id="fWage" novalidate>
+    <h2 id="wTitle">Add wage or raise</h2>
+    <label class="f"><span>Effective date</span><input type="date" id="wDate"></label>
+    <div class="seg" role="group" aria-label="How to enter"><button type="button" id="wByRate" aria-pressed="true">New hourly rate</button><button type="button" id="wByPct" aria-pressed="false">% raise</button></div>
+    <label class="f" id="wRateL"><span>Hourly rate ($) <small>(up to 4 decimals)</small></span><input type="number" id="wRate" inputmode="decimal" step="0.0001" min="1"></label>
+    <label class="f" id="wPctL" hidden><span>Raise % <small>(over the rate in effect the day before)</small></span><input type="number" id="wPct" inputmode="decimal" step="0.01"></label>
+    <div class="calcbox" id="wCalc"></div>
+    <div class="err" id="wErr"></div>
+    <div class="actions">
+      <button type="button" class="btn del" id="wDel" hidden>Delete</button><span class="sp"></span>
+      <button type="button" class="btn" id="wCancel">Cancel</button><button type="submit" class="btn pri">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="store.js"></script>
+<script src="app.js"></script>
+<script src="device.js"></script>
+</body>
+</html>
